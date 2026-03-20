@@ -180,3 +180,48 @@ body {
     font-size: 24px;
     z-index: 2;
 }
+/* --- LOBBY UI --- */
+#lobby-ui {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(41, 128, 185, 0.9); /* Fundo azul semi-transparente */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 100; /* Fica por cima de tudo */
+    color: white;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+#lobby-ui h1 {
+    font-size: 64px;
+    margin-bottom: 10px;
+    text-shadow: 3px 3px 0px #2c3e50;
+}
+
+#lobby-ui p {
+    font-size: 18px;
+    margin-bottom: 40px;
+}
+
+#btn-play {
+    padding: 15px 50px;
+    font-size: 24px;
+    font-weight: bold;
+    color: white;
+    background-color: #2ecc71;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #27ae60;
+    transition: transform 0.1s, box-shadow 0.1s;
+}
+
+#btn-play:active {
+    transform: translateY(5px);
+    box-shadow: 0 0 0 #27ae60;
+}

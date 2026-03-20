@@ -1,74 +1,83 @@
 import * as THREE from 'three';
 
 export class PlayerController {
-    constructor(sceneManager) {
-        this.sceneManager = sceneManager; 
-        this.scene = sceneManager.scene;
-        this.speed = 0.15;
+    constructor(game) {
+        this.game = game;
+        this.playerGroup = new THREE.Group();
         
-        // --- GRUPOS ---
-        this.playerGroup = new THREE.Group(); 
-        
-        // Corpo
-        const bodyGeo = new THREE.BoxGeometry(2, 4, 2);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f });
-        this.body = new THREE.Mesh(bodyGeo, bodyMat);
-        this.body.position.y = 2;
-        this.body.castShadow = true;
-        this.playerGroup.add(this.body);
+        // Posição inicial corrigida! (A ilha é Y=1. Com a perna de 0.6, ele nasce no 1.6 exato)
+        this.playerGroup.position.set(0, 1.6, 0); 
+        this.game.scene.add(this.playerGroup);
 
-        // Braço/Mão
-        const armGeo = new THREE.BoxGeometry(0.5, 0.5, 2);
-        const armMat = new THREE.MeshStandardMaterial({ color: 0xe67e22 });
-        this.arm = new THREE.Mesh(armGeo, armMat);
-        this.arm.position.set(1.2, 2.5, 0); 
-        this.playerGroup.add(this.arm);
+        // --- MATERIAIS DO CORPO ---
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xffcc99 }); // Pele
+        const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf1c40f }); // Camisa Amarela
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2980b9 }); // Calça Azul
 
-        // --- VARA DE PESCAR ---
-        this.rod = new THREE.Group();
-        
-        const handleGeo = new THREE.CylinderGeometry(0.15, 0.15, 1.5, 6);
-        const handleMat = new THREE.MeshStandardMaterial({ color: 0x8e44ad }); 
-        this.handleMesh = new THREE.Mesh(handleGeo, handleMat);
-        this.rod.add(this.handleMesh);
+        // Cabeça
+        this.head = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), skinMat);
+        this.head.position.y = 2.2;
+        this.playerGroup.add(this.head);
 
-        const shaftGeo = new THREE.CylinderGeometry(0.02, 0.15, 6, 6);
-        shaftGeo.translate(0, 3, 0); 
-        const shaftMat = new THREE.MeshStandardMaterial({ color: 0xecf0f1 });
-        this.shaftMesh = new THREE.Mesh(shaftGeo, shaftMat);
-        this.shaftMesh.position.y = 0.75; 
-        this.rod.add(this.shaftMesh);
+        // Tronco
+        this.torso = new THREE.Mesh(new THREE.BoxGeometry(1, 1.2, 0.5), shirtMat);
+        this.torso.position.y = 1.2;
+        this.playerGroup.add(this.torso);
 
+        // Braço Direito
+        this.rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 0.4), skinMat);
+        this.rightArm.position.set(0.7, 1.2, 0);
+        this.rightArm.geometry.translate(0, -0.4, 0); 
+        this.playerGroup.add(this.rightArm);
+
+        // Braço Esquerdo
+        this.leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 0.4), skinMat);
+        this.leftArm.position.set(-0.7, 1.2, 0);
+        this.leftArm.geometry.translate(0, -0.4, 0);
+        this.playerGroup.add(this.leftArm);
+
+        // Perna Direita
+        this.rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.2, 0.45), pantsMat);
+        this.rightLeg.position.set(0.26, 0.6, 0);
+        this.rightLeg.geometry.translate(0, -0.6, 0);
+        this.playerGroup.add(this.rightLeg);
+
+        // Perna Esquerda
+        this.leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.2, 0.45), pantsMat);
+        this.leftLeg.position.set(-0.26, 0.6, 0);
+        this.leftLeg.geometry.translate(0, -0.6, 0);
+        this.playerGroup.add(this.leftLeg);
+
+        // --- VARA DE PESCA ---
+        const rodGeo = new THREE.CylinderGeometry(0.05, 0.02, 3);
+        const rodMat = new THREE.MeshStandardMaterial({ color: 0x8b4513 });
+        this.rod = new THREE.Mesh(rodGeo, rodMat);
+        this.rod.position.set(0, -0.8, 0.8); 
+        this.rod.rotation.x = Math.PI / 3; 
+        this.rightArm.add(this.rod); 
+
+        // Ponta da vara
         this.rodTip = new THREE.Object3D();
-        this.rodTip.position.set(0, 6.75, 0);
+        this.rodTip.position.set(0, 1.5, 0);
         this.rod.add(this.rodTip);
 
-        this.arm.add(this.rod);
-        this.rod.rotation.x = Math.PI / 2; 
-
-        this.scene.add(this.playerGroup);
-        this.playerGroup.position.set(0, 1, 0);
-
-        // --- BOIA E PEIXE ---
-        const bobberGeo = new THREE.SphereGeometry(0.4, 6, 4); 
-        const bobberMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-        this.bobber = new THREE.Mesh(bobberGeo, bobberMat);
+        // --- BOIA E LINHA ---
+        this.bobber = new THREE.Mesh(new THREE.SphereGeometry(0.15), new THREE.MeshStandardMaterial({ color: 0xff0000 }));
+        this.game.scene.add(this.bobber);
         this.bobber.visible = false;
-        this.scene.add(this.bobber);
 
-        this.createVictoryFish();
-
-        // --- LINHA DE PESCA ---
         this.linePositions = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-        this.lineCurve = new THREE.CatmullRomCurve3(this.linePositions);
-        this.lineGeo = new THREE.TubeGeometry(this.lineCurve, 20, 0.02, 4, false);
-        this.lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        this.lineMesh = new THREE.Mesh(this.lineGeo, this.lineMat);
+        this.lineMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        this.game.scene.add(this.lineMesh);
         this.lineMesh.visible = false;
-        this.scene.add(this.lineMesh);
 
+        // Variáveis de controle
+        this.speed = 0.15; 
         this.bobberVelocity = new THREE.Vector3();
         this.isBobberCast = false;
+        this.isCelebrating = false; 
+        
+        this.createVictoryFish();
     }
 
     createVictoryFish() {
@@ -76,14 +85,12 @@ export class PlayerController {
         
         const fishBodyGeo = new THREE.ConeGeometry(0.5, 2, 6);
         fishBodyGeo.rotateX(Math.PI / 2); 
-        
         const fishBodyMat = new THREE.MeshStandardMaterial({ color: 0x3498db });
         const fishBody = new THREE.Mesh(fishBodyGeo, fishBodyMat);
         this.victoryFish.add(fishBody);
         
         const tailGeo = new THREE.BoxGeometry(0.1, 0.8, 0.8);
         tailGeo.rotateY(Math.PI / 4); 
-        
         const tail = new THREE.Mesh(tailGeo, fishBodyMat);
         tail.position.z = 1;
         this.victoryFish.add(tail);
@@ -94,22 +101,21 @@ export class PlayerController {
     }
 
     update(keys, currentGameState) {
+        if (this.isCelebrating) return;
+
         this.updateFishingVisualState(currentGameState);
 
         if (currentGameState === 0) { // WALKING
-            // Descobre para onde a câmera está olhando
             const forward = new THREE.Vector3();
-            this.sceneManager.camera.getWorldDirection(forward);
+            this.game.camera.getWorldDirection(forward);
             forward.y = 0; 
             forward.normalize();
 
-            // Descobre o vetor da "direita" baseado na câmera
             const right = new THREE.Vector3();
             right.crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
 
             const moveDir = new THREE.Vector3();
 
-            // Aplica os controles relativos à câmera
             if (keys['w']) moveDir.add(forward);
             if (keys['s']) moveDir.sub(forward);
             if (keys['a']) moveDir.sub(right);
@@ -117,27 +123,74 @@ export class PlayerController {
 
             if (moveDir.length() > 0) {
                 moveDir.normalize().multiplyScalar(this.speed);
-                this.playerGroup.position.add(moveDir);
-                
-                // Rotaciona o corpo do boneco suavemente para onde ele está andando
-                const targetRot = Math.atan2(moveDir.x, moveDir.z);
-                this.playerGroup.rotation.y = THREE.MathUtils.lerp(this.playerGroup.rotation.y, targetRot, 0.1);
-            }
 
-            // Impede que o jogador saia da ilha
-            const dist = this.playerGroup.position.distanceTo(new THREE.Vector3(0, 1, 0));
-            if (dist > 14) {
-                this.playerGroup.position.normalize().multiplyScalar(14);
-                this.playerGroup.position.y = 1;
+                // ==========================================
+                // SISTEMA DE COLISÃO DEFINITIVO
+                // ==========================================
+                
+                // Ignora o jogador, iluminação e a linha da vara na hora de checar colisão
+                const collidableObjects = this.game.scene.children.filter(obj => 
+                    obj !== this.playerGroup && obj !== this.bobber && obj !== this.lineMesh && obj.type !== 'AmbientLight' && obj.type !== 'DirectionalLight'
+                );
+
+                // Como as pernas descem até -0.6 do centro do playerGroup, precisamos dessa base
+                const playerFeetY = this.playerGroup.position.y - 0.6; 
+
+                // 1. RAIO DE PAREDE (Lança da altura do peito)
+                // Usamos + 1.2 de altura para passar POR CIMA do degrau do píer, mas bater nos troncos das árvores
+                const wallRayOrigin = new THREE.Vector3(this.playerGroup.position.x, playerFeetY + 1.2, this.playerGroup.position.z);
+                const wallRaycaster = new THREE.Raycaster(wallRayOrigin, moveDir.clone().normalize(), 0, 0.6);
+                const wallHits = wallRaycaster.intersectObjects(collidableObjects, true);
+
+                // Se não bateu de cara em uma parede (árvore ou pedra)...
+                if (wallHits.length === 0) { 
+                    
+                    const nextPos = this.playerGroup.position.clone().add(moveDir);
+
+                    // 2. RAIO DE CHÃO (Lança da altura do joelho para baixo)
+                    // Usamos + 0.8 para descer o raio. Se bater em algo, é porque tem chão aí.
+                    const groundRayOrigin = new THREE.Vector3(nextPos.x, playerFeetY + 0.8, nextPos.z);
+                    const groundRaycaster = new THREE.Raycaster(groundRayOrigin, new THREE.Vector3(0, -1, 0), 0, 1.5);
+                    const groundHits = groundRaycaster.intersectObjects(collidableObjects, true);
+
+                    if (groundHits.length > 0) {
+                        const floorY = groundHits[0].point.y;
+                        const stepHeight = floorY - playerFeetY;
+
+                        // Se for um degrau escalável (<= 0.6m) e não for o fundo da água (> -0.2m)
+                        if (stepHeight <= 0.6 && floorY > -0.2) {
+                            
+                            // Aplica o movimento nos eixos X e Z
+                            this.playerGroup.position.x = nextPos.x;
+                            this.playerGroup.position.z = nextPos.z;
+                            
+                            // Sobe no píer suavemente. O +0.6 impede o boneco de afundar!
+                            this.playerGroup.position.y = THREE.MathUtils.lerp(this.playerGroup.position.y, floorY + 0.6, 0.3);
+
+                            // Vira o corpo
+                            const targetRot = Math.atan2(moveDir.x, moveDir.z);
+                            this.playerGroup.rotation.y = THREE.MathUtils.lerp(this.playerGroup.rotation.y, targetRot, 0.2);
+
+                            // Caminhada
+                            const time = Date.now() * 0.01;
+                            this.leftArm.rotation.x = Math.sin(time) * 0.5;
+                            this.rightArm.rotation.x = -Math.sin(time) * 0.5;
+                            this.leftLeg.rotation.x = -Math.sin(time) * 0.5;
+                            this.rightLeg.rotation.x = Math.sin(time) * 0.5;
+                        }
+                    }
+                }
+            } else {
+                this.leftArm.rotation.x = 0;
+                this.leftLeg.rotation.x = 0;
+                this.rightLeg.rotation.x = 0;
             }
         }
 
-        // Física da boia caindo na água
         if (this.isBobberCast) {
             this.bobber.position.add(this.bobberVelocity);
-            this.bobberVelocity.y -= 0.02; // Gravidade
+            this.bobberVelocity.y -= 0.02; 
 
-            // Bateu na água
             if (this.bobber.position.y <= -1) {
                 this.bobber.position.y = -1;
                 this.bobberVelocity.set(0, 0, 0);
@@ -150,27 +203,27 @@ export class PlayerController {
     updateFishingVisualState(state) {
         switch(state) {
             case 0: // WALKING
-                this.arm.rotation.x = THREE.MathUtils.lerp(this.arm.rotation.x, -Math.PI / 3, 0.1);
-                this.rod.rotation.x = THREE.MathUtils.lerp(this.rod.rotation.x, Math.PI / 1.5, 0.1);
+                this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, 0, 0.1);
+                this.rod.rotation.x = THREE.MathUtils.lerp(this.rod.rotation.x, Math.PI / 3, 0.1);
                 if(this.lineMesh) this.lineMesh.visible = false;
                 break;
             case 1: // AIMING
-                this.arm.rotation.x = THREE.MathUtils.lerp(this.arm.rotation.x, -Math.PI / 1.2, 0.1);
+                this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -Math.PI / 1.2, 0.1);
                 this.rod.rotation.x = THREE.MathUtils.lerp(this.rod.rotation.x, Math.PI / 2, 0.1);
                 if(this.lineMesh) this.lineMesh.visible = false;
                 break;
             case 2: // WAITING
             case 3: // BITE
-                this.arm.rotation.x = THREE.MathUtils.lerp(this.arm.rotation.x, Math.PI / 6, 0.1);
+                this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, Math.PI / 6, 0.1);
                 this.rod.rotation.x = THREE.MathUtils.lerp(this.rod.rotation.x, -Math.PI / 2.5, 0.1);
                 if(this.lineMesh) this.lineMesh.visible = true;
                 
-                if (state === 3) { // Tremedeira da vara quando morde
+                if (state === 3) {
                     this.rod.rotation.x += Math.sin(Date.now() * 0.05) * 0.05;
                 }
                 break;
             case 4: // BATTLE
-                this.arm.rotation.x = THREE.MathUtils.lerp(this.arm.rotation.x, -Math.PI / 4, 0.1);
+                this.rightArm.rotation.x = THREE.MathUtils.lerp(this.rightArm.rotation.x, -Math.PI / 4, 0.1);
                 this.rod.rotation.x = THREE.MathUtils.lerp(this.rod.rotation.x, Math.PI / 3, 0.1);
                 if(this.lineMesh) this.lineMesh.visible = true;
                 break;
@@ -189,13 +242,13 @@ export class PlayerController {
 
         const dist = tipPos.distanceTo(bobberPos);
         const midPoint = new THREE.Vector3().lerpVectors(tipPos, bobberPos, 0.5);
-        
         if (dist < 10) midPoint.y -= (10 - dist) * 0.2;
 
         this.linePositions[1].copy(midPoint);
 
         this.lineCurve = new THREE.CatmullRomCurve3(this.linePositions);
-        this.lineMesh.geometry.dispose(); 
+        
+        if (this.lineMesh.geometry) this.lineMesh.geometry.dispose(); 
         this.lineMesh.geometry = new THREE.TubeGeometry(this.lineCurve, 10, 0.03, 4, false);
     }
 
@@ -210,9 +263,8 @@ export class PlayerController {
 
         const force = 0.2 + (power / 100) * 0.6;
         
-        // Arremessa na direção em que o corpo do personagem está apontando
-        const dirX = Math.sin(this.body.rotation.y);
-        const dirZ = Math.cos(this.body.rotation.y);
+        const dirX = Math.sin(this.playerGroup.rotation.y);
+        const dirZ = Math.cos(this.playerGroup.rotation.y);
 
         this.bobberVelocity.set(dirX * force * 1.5, force, dirZ * force * 1.5);
     }
@@ -224,12 +276,15 @@ export class PlayerController {
     }
 
     showVictoryFish() {
+        this.isCelebrating = true; 
+        
         if(this.victoryFish) this.victoryFish.visible = true;
-        this.arm.rotation.x = -Math.PI / 2;
+        this.rightArm.rotation.x = -Math.PI / 2; 
         this.rod.rotation.x = Math.PI / 1.1;
         
         setTimeout(() => {
             if(this.victoryFish) this.victoryFish.visible = false;
+            this.isCelebrating = false; 
         }, 3000);
     }
 }

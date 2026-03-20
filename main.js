@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PlayerController } from './playerController.js';
+import { buildEnvironment } from './environment.js'; // Importando o cenário
 
 export class Game {
     constructor() {
@@ -15,6 +16,7 @@ export class Game {
         document.body.appendChild(this.renderer.domElement);
 
         // --- VARIÁVEIS DO JOGO ---
+        this.gameStarted = false; // Trava inicial para o Lobby
         this.gameState = 0; // 0: WALKING, 1: AIMING, 2: WAITING, 3: BITE, 4: BATTLE
         this.keys = {};
         
@@ -26,10 +28,9 @@ export class Game {
         this.lastMouseX = 0;
         this.lastMouseY = 0;
 
-        // Minigame
+        // Variáveis do Minigame (Estilo Fisch)
         this.isReeling = false;
         this.barPosition = 50;
-        this.barVelocity = 0;
         this.fishPosition = 50;
         this.fishTarget = 50;
         this.catchProgress = 30;
@@ -46,57 +47,75 @@ export class Game {
         dirLight.castShadow = true;
         this.scene.add(dirLight);
 
-        // Ilha e Água
-        const islandGeo = new THREE.CylinderGeometry(15, 15, 2, 32);
-        const islandMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71 });
-        const island = new THREE.Mesh(islandGeo, islandMat);
-        island.receiveShadow = true;
-        this.scene.add(island);
-
-        const waterGeo = new THREE.PlaneGeometry(200, 200);
-        const waterMat = new THREE.MeshStandardMaterial({ color: 0x2980b9, transparent: true, opacity: 0.8 });
-        const water = new THREE.Mesh(waterGeo, waterMat);
-        water.rotation.x = -Math.PI / 2;
-        water.position.y = -0.5;
-        this.scene.add(water);
+        // --- GERAÇÃO DO CENÁRIO ---
+        // (Isso substitui o código antigo da água e da ilha)
+        buildEnvironment(this.scene);
 
         // Jogador
         this.player = new PlayerController(this);
 
         this.setupInputs();
+        this.setupLobby();
 
         // Inicia o Loop
         this.gameLoop();
     }
 
+    setupLobby() {
+        // Lógica do botão Jogar
+        const lobbyUI = document.getElementById('lobby-ui');
+        const btnPlay = document.getElementById('btn-play');
+        
+        if (btnPlay && lobbyUI) {
+            btnPlay.addEventListener('click', () => {
+                lobbyUI.style.opacity = '0'; // Começa a ficar transparente
+                setTimeout(() => {
+                    lobbyUI.style.display = 'none'; // Some de vez
+                    this.gameStarted = true; // Libera os controles!
+                }, 500); 
+            });
+        }
+    }
+
     setupInputs() {
         // Teclado
-        window.addEventListener('keydown', (e) => this.keys[e.key.toLowerCase()] = true);
-        window.addEventListener('keyup', (e) => this.keys[e.key.toLowerCase()] = false);
+        window.addEventListener('keydown', (e) => {
+            if (!this.gameStarted) return; // Ignora se estiver no lobby
+            this.keys[e.key.toLowerCase()] = true;
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            if (!this.gameStarted) return;
+            this.keys[e.key.toLowerCase()] = false;
+        });
 
         // Impede o menu de contexto de aparecer ao clicar com o botão direito
         window.addEventListener('contextmenu', e => e.preventDefault());
 
         // Mouse (Câmera e Pesca)
         window.addEventListener('mousedown', (e) => {
+            if (!this.gameStarted) return; // Ignora cliques no lobby
+
             if (e.button === 2) { // Botão Direito = Girar Câmera
                 this.isRMBDown = true;
                 this.lastMouseX = e.clientX;
                 this.lastMouseY = e.clientY;
             }
-            if (e.button === 0) { // Botão Esquerdo = Ações da Pesca
+            if (e.button === 0) { // Botão Esquerdo = Ações da Pesca / Controlar a Barra
                 this.isReeling = true;
                 this.handleLeftClick();
             }
         });
 
         window.addEventListener('mousemove', (e) => {
+            if (!this.gameStarted) return;
+
             if (this.isRMBDown) {
                 const deltaX = e.clientX - this.lastMouseX;
                 const deltaY = e.clientY - this.lastMouseY;
                 this.camTheta -= deltaX * 0.005;
                 this.camPhi -= deltaY * 0.005;
-                // Limita a câmera para não bugar embaixo do chão ou dar pirueta
+                // Limita a câmera
                 this.camPhi = Math.max(0.1, Math.min(Math.PI / 2 - 0.05, this.camPhi));
                 this.lastMouseX = e.clientX;
                 this.lastMouseY = e.clientY;
@@ -104,6 +123,8 @@ export class Game {
         });
 
         window.addEventListener('mouseup', (e) => {
+            if (!this.gameStarted) return;
+
             if (e.button === 2) this.isRMBDown = false;
             if (e.button === 0) this.isReeling = false;
         });
@@ -123,77 +144,117 @@ export class Game {
         } else if (this.gameState === 1) {
             // Arremessa a linha
             this.gameState = 2;
-            this.player.castBobber(50); // Força do arremesso
+            this.player.castBobber(50); 
             
             // Simula um peixe mordendo a isca depois de 3 segundos
             setTimeout(() => {
                 if (this.gameState === 2) {
-                    this.gameState = 3; // BITE!
-                    console.log("O peixe mordeu! Clique rápido!");
+                    this.gameState = 3; 
+                    
+                    // FEEDBACK VISUAL: Avisa na tela que mordeu!
+                    const alertText = document.getElementById('alert-text');
+                    if(alertText) alertText.style.display = 'block';
                 }
             }, 3000);
             
         } else if (this.gameState === 3) {
             // Fisgou o peixe! Começa a batalha
             this.gameState = 4;
-            this.barPosition = 50;
+            this.barPosition = 50; // Começa no meio (50%)
             this.fishPosition = 50;
             this.catchProgress = 30;
-            console.log("Batalha começou!");
+            
+            // Tira o letreiro de alerta e mostra a UI de pesca
+            const alertText = document.getElementById('alert-text');
+            if(alertText) alertText.style.display = 'none';
+            
+            const ui = document.getElementById('fishing-ui');
+            if (ui) ui.style.display = 'flex';
         }
     }
 
     updateMinigame() {
         if (this.gameState !== 4) return;
 
-        // --- FÍSICA DA BARRA (MOMENTUM) ---
+        // --- FÍSICA ESTILO "FISCH" ---
+        // Segurou o clique? Vai pra direita. Soltou? Vai pra esquerda. Sem gravidade!
         if (this.isReeling) {
-            this.barVelocity += 0.8; // Puxa pra cima
+            this.barPosition += 1.2; 
         } else {
-            this.barVelocity -= 0.8; // Gravidade
+            this.barPosition -= 1.2; 
         }
-        this.barVelocity *= 0.85; // Atrito para deslize suave
-        this.barPosition += this.barVelocity;
+        
+        // Impede que a barra saia da tela
+        this.barPosition = Math.max(0, Math.min(100, this.barPosition));
 
-        // Limites da barra
-        if (this.barPosition < 0) { this.barPosition = 0; this.barVelocity = 0; }
-        if (this.barPosition > 100) { this.barPosition = 100; this.barVelocity = 0; }
-
-        // --- IA DO PEIXE (SUAVIZADO) ---
-        if (Math.random() < 0.02) { 
-            this.fishTarget = Math.random() * 100; // Decide novo destino
+        // IA do peixe movendo para os lados
+        if (Math.random() < 0.03) { 
+            this.fishTarget = Math.random() * 100; 
         }
-        // Nada suavemente até o destino em vez de teleportar
-        this.fishPosition += (this.fishTarget - this.fishPosition) * 0.05; 
+        // Nado suave do peixe
+        this.fishPosition += (this.fishTarget - this.fishPosition) * 0.06; 
 
-        // --- PROGRESSO ---
-        // Se o peixe estiver perto da barra (margem de erro de 15 pontos)
-        if (Math.abs(this.fishPosition - this.barPosition) < 15) {
-            this.catchProgress += 0.3; // Enchendo a barra verde
+        // --- SISTEMA DE CAPTURA ---
+        // A largura da nossa barra visual é mais ou menos 16% da tela (margem de 8 para cada lado)
+        const isCatching = Math.abs(this.fishPosition - this.barPosition) < 12;
+
+        if (isCatching) {
+            this.catchProgress += 0.35; // Progresso sobe
         } else {
-            this.catchProgress -= 0.1; // Perdendo o peixe
+            this.catchProgress -= 0.15; // Peixe escapando
         }
 
+        // Limita o progresso entre 0 e 100
         this.catchProgress = Math.max(0, Math.min(100, this.catchProgress));
 
-        // Aqui você pode mandar esses valores (barPosition, fishPosition, catchProgress) 
-        // para o seu HTML se você tiver desenhado a barrinha lá!
-        // console.log(`Barra: ${this.barPosition.toFixed()} | Peixe: ${this.fishPosition.toFixed()} | Progresso: ${this.catchProgress.toFixed()}`);
+        // --- ATUALIZA O VISUAL (FEEDBACK) ---
+        const playerBar = document.getElementById('player-bar');
+        const fishInd = document.getElementById('fish-indicator');
+        const progFill = document.getElementById('progress-fill');
 
-        // Vitória ou Derrota
+        if (playerBar) {
+            playerBar.style.left = `${this.barPosition}%`;
+            
+            // FEEDBACK: A barra brilha de branco quando o peixe tá dentro, e fica opaca quando tá fora!
+            if (isCatching) {
+                playerBar.style.backgroundColor = 'rgba(255, 255, 255, 0.9)';
+                playerBar.style.boxShadow = '0 0 10px #fff';
+            } else {
+                playerBar.style.backgroundColor = 'rgba(255, 255, 255, 0.3)';
+                playerBar.style.boxShadow = 'none';
+            }
+        }
+        
+        if (fishInd) {
+            fishInd.style.left = `${this.fishPosition}%`;
+        }
+        
+        if (progFill) {
+            progFill.style.width = `${this.catchProgress}%`;
+            // Muda a cor da barra dependendo de quão perto está de pegar
+            if (this.catchProgress < 30) progFill.style.backgroundColor = '#e74c3c'; // Vermelho
+            else if (this.catchProgress < 70) progFill.style.backgroundColor = '#f1c40f'; // Amarelo
+            else progFill.style.backgroundColor = '#2ecc71'; // Verde
+        }
+
+        // --- VITÓRIA / DERROTA ---
+        const ui = document.getElementById('fishing-ui');
+        
         if (this.catchProgress >= 100) {
-            console.log("VOCÊ PEGOU O PEIXE!");
             this.player.retrieveBobber();
-            this.player.showVictoryFish();
-            this.gameState = 0;
+            this.player.showVictoryFish(); // Animação do peixe na mão
+            this.gameState = 0; // Volta a andar
+            if (ui) ui.style.display = 'none'; // Esconde a UI
+            
         } else if (this.catchProgress <= 0) {
-            console.log("O peixe escapou...");
             this.player.retrieveBobber();
-            this.gameState = 0;
+            this.gameState = 0; // Volta a andar
+            if (ui) ui.style.display = 'none'; // Esconde a UI
         }
     }
 
     updateCamera() {
+        // Câmera orbital focada no jogador
         const target = this.player.playerGroup.position;
         const x = target.x + this.camRadius * Math.sin(this.camPhi) * Math.sin(this.camTheta);
         const y = target.y + this.camRadius * Math.cos(this.camPhi);
@@ -206,8 +267,12 @@ export class Game {
     gameLoop() {
         requestAnimationFrame(() => this.gameLoop());
 
-        this.player.update(this.keys, this.gameState);
-        this.updateMinigame();
+        // Só atualiza o jogador se o jogo começou
+        if (this.gameStarted) {
+            this.player.update(this.keys, this.gameState);
+            this.updateMinigame();
+        }
+        
         this.updateCamera();
 
         this.renderer.render(this.scene, this.camera);
